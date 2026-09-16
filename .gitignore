@@ -1,0 +1,32 @@
+# macOS / editor
+.DS_Store
+__MACOSX/
+.idea/
+.vscode/
+.ipynb_checkpoints/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# Runtime logs / local Streamlit settings
+*.log
+.streamlit/secrets.toml
+
+# Generated experiment artifacts
+outputs/
+foutputs_user_grid/
+outputs_user_grid/
+prop1_*_grid_outputs/
+cor1_*_grid_outputs/
+checkpoints/
+
+# Model checkpoints and raw training traces
+*.pt
+*.pth
+*_losses.npy
+*_rewards.npy
