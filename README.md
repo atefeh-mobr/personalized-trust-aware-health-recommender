@@ -47,13 +47,17 @@ pip install -r requirements.txt
 
 ## Interactive demo
 
-Run
+The interactive Streamlit demo is available at:
+
+https://personalized-trust-aware-health-recommender.streamlit.app/
+
+You can also run it locally:
 
 ```bash
 streamlit run app.py
 ```
 
-The demo allows you to vary the model parameters and user type, evaluate the short-horizon analytical policy, and train a small user-specific DQN interactively.
+The demo allows you to vary the model parameters and user type, evaluate the short-horizon analytical policy, and train a user-specific DQN interactively.
 
 ## Paper experiments
 
