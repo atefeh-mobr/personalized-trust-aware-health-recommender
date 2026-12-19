@@ -3,10 +3,12 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import streamlit as st
 
+from matplotlib.colors import ListedColormap, BoundaryNorm
 from demo.analytic import choose_analytic_action, analytic_user_type_map, eta_to_region
 from demo.presets import PRESETS
 from demo.training import train_single_user, greedy_action
 from recsim_pt.health.env_health_discrete import HealthEnvParams, HealthUserType
+
 
 
 st.set_page_config(page_title="Trust-Aware Health Recommender", layout="wide")
@@ -198,25 +200,102 @@ with maps_tab:
         eta_grid=eta_grid,
         f_grid=f_grid,
     )
+
+    
     X, Y = np.meshgrid(delta_H_vals, delta_T_vals)
-    c1, c2 = st.columns(2)
 
-    with c1:
-        fig = plt.figure(figsize=(5.5, 4))
-        im = plt.pcolormesh(X, Y, maps["f"], shading="auto")
-        plt.xlabel("δ_H")
-        plt.ylabel("δ_T")
-        plt.title("Analytical optimal f")
-        plt.colorbar(im)
-        st.pyplot(fig, clear_figure=True)
+    fig, axes = plt.subplots(
+        1, 2, figsize=(10.5, 3.8),
+        constrained_layout=True
+    )
+    
+    # Frequency map
+    cmap_f = ListedColormap([
+        "#440154", "#3b528b", "#21918c",
+        "#5ec962", "#fde725"
+    ])
+    norm_f = BoundaryNorm(
+        [-0.5, 0.5, 1.5, 2.5, 3.5, 4.5],
+        cmap_f.N
+    )
 
-    with c2:
-        fig = plt.figure(figsize=(5.5, 4))
-        im = plt.pcolormesh(
-            X, Y, maps["region"], shading="auto", vmin=1, vmax=4
-        )
-        plt.xlabel("δ_H")
-        plt.ylabel("δ_T")
-        plt.title("Analytical η-region")
-        plt.colorbar(im, ticks=[1, 2, 3, 4])
-        st.pyplot(fig, clear_figure=True)
+
+    f_idx = np.rint(maps["f"] * 4).astype(int)
+
+    im1 = axes[0].pcolormesh(
+        X, Y, f_idx, cmap=cmap_f,
+        norm=norm_f, shading="auto"
+    )
+    axes[0].set_title(r"Short-horizon Selected $f$")
+    
+    cbar1 = fig.colorbar(
+        im1, ax=axes[0], ticks=range(5)
+    )
+    cbar1.set_ticklabels([
+        "0.00", "0.25", "0.50", "0.75", "1.00"
+    ])
+    
+    # Threshold-region map
+    cmap_eta = plt.get_cmap("magma")
+    
+    def sample_color(x):
+        x = np.clip(x, 0.1, 0.9)
+        return cmap_eta((x - 0.1) / 0.8)
+    
+    cmap_regions = ListedColormap([
+        sample_color(kappa1 * DeltaH_t),
+        sample_color(DeltaH_t),
+        sample_color(kappa2 * DeltaH_t),
+        sample_color(0.9)
+    ])
+    norm_regions = BoundaryNorm(
+        [0.5, 1.5, 2.5, 3.5, 4.5],
+        cmap_regions.N
+    )
+    
+    im2 = axes[1].pcolormesh(
+        X, Y, maps["region"],
+        cmap=cmap_regions,
+        norm=norm_regions,
+        shading="auto"
+    )
+    axes[1].set_title(r"Short-horizon Selected $\eta$")
+    
+    cbar2 = fig.colorbar(
+        im2, ax=axes[1], ticks=[1, 2, 3, 4]
+    )
+    cbar2.set_ticklabels(["R1", "R2", "R3", "R4"])
+    
+    for ax in axes:
+        ax.set_xlabel(r"$\delta_H$")
+        ax.set_ylabel(r"$\delta_T$")
+    
+    st.pyplot(fig, clear_figure=True)
+    plt.close(fig)
+
+
+
+
+
+    # X, Y = np.meshgrid(delta_H_vals, delta_T_vals)
+    # c1, c2 = st.columns(2)
+
+    # with c1:
+    #     fig = plt.figure(figsize=(5.5, 4))
+    #     im = plt.pcolormesh(X, Y, maps["f"], shading="auto")
+    #     plt.xlabel("δ_H")
+    #     plt.ylabel("δ_T")
+    #     plt.title("Analytical optimal f")
+    #     plt.colorbar(im)
+    #     st.pyplot(fig, clear_figure=True)
+
+    # with c2:
+    #     fig = plt.figure(figsize=(5.5, 4))
+    #     im = plt.pcolormesh(
+    #         X, Y, maps["region"], shading="auto", vmin=1, vmax=4
+    #     )
+    #     plt.xlabel("δ_H")
+    #     plt.ylabel("δ_T")
+    #     plt.title("Analytical η-region")
+    #     plt.colorbar(im, ticks=[1, 2, 3, 4])
+    #     st.pyplot(fig, clear_figure=True)
