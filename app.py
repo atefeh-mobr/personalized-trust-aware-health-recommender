@@ -9,6 +9,12 @@ from demo.presets import PRESETS
 from demo.training import train_single_user, greedy_action
 from recsim_pt.health.env_health_discrete import HealthEnvParams, HealthUserType
 
+from pathlib import Path
+
+from paper_experiments.eval_dqn_policy_maps_user_grid import (
+    evaluate_user_specific_policy_map,
+)
+
 
 
 st.set_page_config(page_title="Trust-Aware Health Recommender", layout="wide")
@@ -64,8 +70,15 @@ current_signature = (
     delta_H_user, delta_T_user, tuple(eta_grid), tuple(f_grid),
 )
 
-analytical_tab, rl_tab, maps_tab = st.tabs([
-    "Analytical policy", "Train RL demo", "Analytical map"
+# analytical_tab, rl_tab, maps_tab = st.tabs([
+#     "Analytical policy", "Train RL demo", "Analytical map"
+# ])
+
+analytical_tab, rl_tab, maps_tab, rl_maps_tab = st.tabs([
+    "Analytical policy",
+    "Train RL demo",
+    "Analytical map",
+    "RL policy map"
 ])
 
 with analytical_tab:
@@ -299,3 +312,120 @@ with maps_tab:
     #     plt.title("Analytical η-region")
     #     plt.colorbar(im, ticks=[1, 2, 3, 4])
     #     st.pyplot(fig, clear_figure=True)
+
+
+@st.cache_data(show_spinner=False)
+def get_rl_policy_maps(delta_h, trust):
+    checkpoint_dir = (
+        Path(__file__).resolve().parent
+        / "pretrained" / "seed0"
+    )
+
+    return evaluate_user_specific_policy_map(
+        output_dir=str(checkpoint_dir),
+        base_tag="fdisc_usergrid",
+        delta_H_vals=np.linspace(0, 1, 11),
+        delta_T_vals=np.linspace(0, 1, 11),
+        DeltaH_t_fixed=delta_h,
+        T_t_fixed=trust,
+        device="cpu",
+    )
+
+
+with rl_maps_tab:
+    st.subheader("Pretrained RL policy")
+
+    st.caption(
+        "Pretrained user-specific DQN agents "
+        "using the main paper setting (seed 0)."
+    )
+
+    rl_delta_h = st.slider(
+        "Current health loss",
+        0.0, 1.0, 0.2, 0.01,
+        key="rl_map_delta_h"
+    )
+
+    rl_trust = st.slider(
+        "Current trust",
+        0.0, 1.0, 0.5, 0.01,
+        key="rl_map_trust"
+    )
+
+    with st.spinner("Evaluating pretrained models..."):
+        rl_maps = get_rl_policy_maps(
+            rl_delta_h, rl_trust
+        )
+
+    if rl_maps["missing_ckpts"]:
+        st.warning(
+            f"Missing {len(rl_maps['missing_ckpts'])} "
+            "pretrained checkpoints."
+        )
+
+    else:
+        X, Y = np.meshgrid(
+            np.linspace(0, 1, 11),
+            np.linspace(0, 1, 11)
+        )
+
+        fig, axes = plt.subplots(
+            1, 2, figsize=(10.5, 3.8),
+            constrained_layout=True
+        )
+
+        # Discrete frequency map
+        cmap_f = ListedColormap([
+            "#440154", "#3b528b", "#21918c",
+            "#5ec962", "#fde725"
+        ])
+
+        norm_f = BoundaryNorm(
+            [-0.5, 0.5, 1.5, 2.5, 3.5, 4.5],
+            cmap_f.N
+        )
+
+        f_idx = np.rint(
+            rl_maps["f"] * 4
+        ).astype(int)
+
+        im1 = axes[0].pcolormesh(
+            X, Y, f_idx,
+            cmap=cmap_f,
+            norm=norm_f,
+            shading="auto"
+        )
+
+        axes[0].set_title(r"RL-selected $f$")
+
+        cbar1 = fig.colorbar(
+            im1, ax=axes[0], ticks=range(5)
+        )
+
+        cbar1.set_ticklabels([
+            "0.00", "0.25", "0.50",
+            "0.75", "1.00"
+        ])
+
+        # Threshold map
+        im2 = axes[1].pcolormesh(
+            X, Y, rl_maps["eta"],
+            cmap="magma",
+            vmin=0.1,
+            vmax=0.9,
+            shading="auto"
+        )
+
+        axes[1].set_title(r"RL-selected $\eta$")
+
+        fig.colorbar(
+            im2, ax=axes[1],
+            ticks=np.linspace(0.1, 0.9, 9)
+        )
+
+        for ax in axes:
+            ax.set_xlabel(r"$\delta_H$")
+            ax.set_ylabel(r"$\delta_T$")
+
+        st.pyplot(fig, clear_figure=True)
+        plt.close(fig)
