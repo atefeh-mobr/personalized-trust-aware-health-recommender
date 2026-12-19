@@ -30,3 +30,5 @@ checkpoints/
 *.pth
 *_losses.npy
 *_rewards.npy
+
+!pretrained/seed0/*.pt
